@@ -1,0 +1,68 @@
+        ok        
+------------------
+ дані завантажено
+(1 row)
+
+--- T1 NOT NULL: видання без рубрики
+psql:test_constraints.sql:17: ERROR:  null value in column "category_code" of relation "book" violates not-null constraint
+--- T2 FK: примірник неіснуючого видання
+psql:test_constraints.sql:19: ERROR:  insert or update on table "copy" violates foreign key constraint "copy_isbn_fkey"
+--- T3 RESTRICT: видалити рубрику, до якої належать книги
+psql:test_constraints.sql:21: ERROR:  update or delete on table "category" violates foreign key constraint "book_category_code_fkey" on table "book"
+--- T4 RESTRICT: видалити батьківську рубрику з підрубриками
+psql:test_constraints.sql:23: ERROR:  update or delete on table "category" violates foreign key constraint "category_parent_code_fkey" on table "category"
+--- T5 RESTRICT: видалити читача з історією видач
+psql:test_constraints.sql:25: ERROR:  update or delete on table "reader" violates foreign key constraint "loan_card_no_fkey" on table "loan"
+--- T6 UNIQUE: другий читач з тим самим e-mail
+psql:test_constraints.sql:28: ERROR:  duplicate key value violates unique constraint "reader_email_key"
+--- T7 CHECK: строк повернення раніше дати видачі
+psql:test_constraints.sql:30: ERROR:  new row for relation "loan" violates check constraint "loan_check"
+--- T8 частковий UNIQUE: видати примірник, що вже на руках
+psql:test_constraints.sql:32: ERROR:  duplicate key value violates unique constraint "loan_one_open_per_copy"
+--- T9 UNIQUE: той самий порядок двох авторів однієї книги
+psql:test_constraints.sql:35: ERROR:  duplicate key value violates unique constraint "book_author_isbn_author_order_key"
+--- T10 CHECK: недопустимий стан примірника
+psql:test_constraints.sql:37: ERROR:  new row for relation "copy" violates check constraint "copy_state_check"
+--- T11 CHECK: бронювання «готове» без відкладеного примірника
+psql:test_constraints.sql:39: ERROR:  new row for relation "reservation" violates check constraint "reservation_check"
+--- T12 CHECK: дата оплати штрафу без штрафу
+psql:test_constraints.sql:41: ERROR:  new row for relation "loan" violates check constraint "loan_check2"
+--- T13 CHECK: ISBN неправильного формату
+psql:test_constraints.sql:43: ERROR:  new row for relation "book" violates check constraint "book_isbn_check"
+=== Позитивні перевірки ===
+--- P1 повернення книги дозволяє видати її знову
+   inv_no   | issued_on  | returned_on 
+------------+------------+-------------
+ INV-000001 | 2026-12-01 | 2026-12-14
+ INV-000001 | 2026-12-16 | 
+(2 rows)
+
+--- P2 значення за замовчуванням
+   state   | received_today 
+-----------+----------------
+ на полиці | t
+(1 row)
+
+  status  
+----------
+ активний
+(1 row)
+
+--- P3 ON UPDATE CASCADE: зміна коду рубрики переноситься в book і підрубрики
+     isbn      | category_code 
+---------------+---------------
+ 9786170000001 | 004.6
+(1 row)
+
+--- P4 ON DELETE SET NULL: відкладений примірник видалено -> held_inv_no стає NULL
+ res_id | status | held_inv_no 
+--------+--------+-------------
+      2 | очікує | 
+(1 row)
+
+--- P5 ON DELETE CASCADE: видалення видання прибирає авторства (на окремій книзі без примірників)
+ authorships_of_deleted_book 
+-----------------------------
+                           0
+(1 row)
+
